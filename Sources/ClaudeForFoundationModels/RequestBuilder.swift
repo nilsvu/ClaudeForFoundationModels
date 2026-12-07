@@ -136,6 +136,10 @@ enum RequestBuilder {
       outputConfig: effort.map { OutputConfig(effort: $0) },
       stream: true
     )
+    // The instructions' own breakpoint, before the one that moves with the
+    // conversation. Its TTL is never the shorter: the API wants the longer
+    // entries first.
+    req.systemCacheControl = .init(ttl: promptCache == .fiveMinutes ? nil : .oneHour)
     // A fallback entry can't change sampling, so sampling flows only when
     // every model that may serve the request takes it.
     applySampling(

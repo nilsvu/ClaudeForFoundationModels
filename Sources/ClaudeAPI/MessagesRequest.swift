@@ -16,6 +16,10 @@ package struct MessagesRequest: Sendable, Codable {
   package var topP: Double?
   package var topK: Int?
   package var cacheControl: CacheControl?
+  /// A cache breakpoint at the end of `system`, so sessions that start afresh
+  /// with the same instructions read them from the cache. Sent only with a
+  /// system prompt, which then goes out as one text block.
+  package var systemCacheControl: CacheControl? = nil
   package var outputConfig: OutputConfig?
   /// Substitute models for a policy refusal. Sending any needs the
   /// ``Fallbacks/betaHeader`` opt-in.
@@ -62,6 +66,39 @@ package struct MessagesRequest: Sendable, Codable {
     case topK = "top_k"
     case cacheControl = "cache_control"
     case outputConfig = "output_config"
+  }
+
+  private struct SystemBlock: Encodable {
+    var type = "text"
+    var text: String
+    var cacheControl: CacheControl
+
+    private enum CodingKeys: String, CodingKey {
+      case type, text
+      case cacheControl = "cache_control"
+    }
+  }
+
+  package func encode(to encoder: Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(model, forKey: .model)
+    try c.encode(maxTokens, forKey: .maxTokens)
+    if let system, let systemCacheControl {
+      try c.encode([SystemBlock(text: system, cacheControl: systemCacheControl)], forKey: .system)
+    } else {
+      try c.encodeIfPresent(system, forKey: .system)
+    }
+    try c.encode(messages, forKey: .messages)
+    try c.encodeIfPresent(tools, forKey: .tools)
+    try c.encodeIfPresent(toolChoice, forKey: .toolChoice)
+    try c.encodeIfPresent(thinking, forKey: .thinking)
+    try c.encodeIfPresent(temperature, forKey: .temperature)
+    try c.encodeIfPresent(topP, forKey: .topP)
+    try c.encodeIfPresent(topK, forKey: .topK)
+    try c.encodeIfPresent(cacheControl, forKey: .cacheControl)
+    try c.encodeIfPresent(outputConfig, forKey: .outputConfig)
+    try c.encodeIfPresent(fallbacks, forKey: .fallbacks)
+    try c.encode(stream, forKey: .stream)
   }
 }
 

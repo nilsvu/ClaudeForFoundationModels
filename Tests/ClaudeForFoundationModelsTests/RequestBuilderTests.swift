@@ -24,6 +24,35 @@ import Testing
     #expect(anHour.request.cacheControl == CacheControl(ttl: .oneHour))
   }
 
+  // The instructions get a breakpoint of their own, so a new session with the
+  // same instructions reads them; never shorter-lived than the conversation's,
+  // as the API wants the longer entries first.
+  @Test func `the instructions are cached on their own`() throws {
+    let transcript = Transcript(entries: [
+      .instructions(.init(segments: [.text(.init(content: "Be concise."))], toolDefinitions: [])),
+      .prompt(.init(segments: [.text(.init(content: "Hello"))])),
+    ])
+    func built(_ cache: ClaudePromptCache) throws -> MessagesRequest {
+      try RequestBuilder.build(
+        from: .make(transcript: transcript),
+        model: .sonnet4_6,
+        promptCache: cache
+      )
+      .request
+    }
+    let byDefault = try built(.fiveMinutes)
+    #expect(byDefault.systemCacheControl == CacheControl())
+    #expect(byDefault.cacheControl == CacheControl())
+
+    let anHour = try built(.oneHour)
+    #expect(anHour.systemCacheControl == CacheControl(ttl: .oneHour))
+    #expect(anHour.cacheControl == CacheControl(ttl: .oneHour))
+
+    let instructions = try built(.instructionsForAnHour)
+    #expect(instructions.systemCacheControl == CacheControl(ttl: .oneHour))
+    #expect(instructions.cacheControl == CacheControl())
+  }
+
   @Test func `instructions become the system prompt`() throws {
     let transcript = Transcript(entries: [
       .instructions(.init(segments: [.text(.init(content: "Be concise."))], toolDefinitions: [])),

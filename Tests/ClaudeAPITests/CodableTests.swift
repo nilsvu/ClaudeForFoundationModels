@@ -34,6 +34,28 @@ import Testing
     #expect((json["tools"] as? [[String: Any]])?.first?["input_schema"] != nil)
   }
 
+  @Test func `a cached system prompt is sent as a text block with its breakpoint`() throws {
+    var req = MessagesRequest(model: "claude-a", system: "Be terse.", messages: [.user("hi")])
+    req.systemCacheControl = .init(ttl: .oneHour)
+    let json = try #require(
+      try JSONSerialization.jsonObject(with: JSONEncoder().encode(req)) as? [String: Any]
+    )
+    let system = try #require(json["system"] as? [[String: Any]])
+    #expect(system.count == 1)
+    #expect(system[0]["type"] as? String == "text")
+    #expect(system[0]["text"] as? String == "Be terse.")
+    #expect((system[0]["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral")
+    #expect((system[0]["cache_control"] as? [String: Any])?["ttl"] as? String == "1h")
+
+    // Without a system prompt there's nothing to mark.
+    var bare = MessagesRequest(model: "claude-a", messages: [.user("hi")])
+    bare.systemCacheControl = .init()
+    let bareJSON = try #require(
+      try JSONSerialization.jsonObject(with: JSONEncoder().encode(bare)) as? [String: Any]
+    )
+    #expect(bareJSON["system"] == nil)
+  }
+
   // A fallback entry's field replaces the request's whole field for that
   // model, and the API reads `null` as "keep the request's value". So an entry
   // writes only the fields it overrides, and each one is complete.
